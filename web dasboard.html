@@ -1,0 +1,2055 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="daylight">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kitchen Smoke & Environmental Hub — FC-22 + Soil/Rain + Actuators</title>
+<style>
+ :root, :root[data-theme="daylight"] {
+   --bg: #f4f5f0;
+   --panel: #ffffff;
+   --panel-alt: #f9faf7;
+   --line: #dde1d8;
+   --text: #181d22;
+   --dim: #636d78;
+   --trace: #1668a8;
+   --trace-fill: rgba(22, 104, 168, 0.12);
+   --rain: #0d9488;
+   --rain-fill: rgba(13, 148, 136, 0.14);
+   --alarm: #d12e2a;
+   --ok: #1e7e34;
+   --warn: #c47400;
+   --grid: #ebede7;
+   --shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+   --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+ }
+ :root[data-theme="dark"] {
+   --bg: #0e1114;
+   --panel: #161b20;
+   --panel-alt: #1b2128;
+   --line: #28303a;
+   --text: #e2e6eb;
+   --dim: #8b949e;
+   --trace: #58a6ff;
+   --trace-fill: rgba(88, 166, 255, 0.14);
+   --rain: #2dd4bf;
+   --rain-fill: rgba(45, 212, 191, 0.14);
+   --alarm: #f85149;
+   --ok: #3fb950;
+   --warn: #d29922;
+   --grid: #21272f;
+   --shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+ }
+ :root[data-theme="oled"] {
+   --bg: #000000;
+   --panel: #090b0d;
+   --panel-alt: #101317;
+   --line: #20252c;
+   --text: #f0f4f8;
+   --dim: #7d8590;
+   --trace: #6cb6ff;
+   --trace-fill: rgba(108, 182, 255, 0.14);
+   --rain: #38bdf8;
+   --rain-fill: rgba(56, 189, 248, 0.14);
+   --alarm: #ff5c57;
+   --ok: #56d364;
+   --warn: #e3b341;
+   --grid: #15191f;
+   --shadow: none;
+ }
+
+ * { box-sizing: border-box; }
+ body {
+   margin: 0;
+   background: var(--bg);
+   color: var(--text);
+   font: 13px/1.45 var(--sans);
+   transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+ }
+ body.alarm-flash {
+   box-shadow: inset 0 0 0 6px var(--alarm);
+ }
+ body.legacy-active .ext-only {
+   display: none !important;
+ }
+
+ /* Top Bar */
+ .top {
+   display: flex;
+   justify-content: space-between;
+   align-items: center;
+   flex-wrap: wrap;
+   gap: 10px;
+   padding: 12px 18px;
+   border-bottom: 1px solid var(--line);
+   background: var(--panel);
+   position: sticky;
+   top: 0;
+   z-index: 10;
+ }
+ .top-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+ .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; letter-spacing: .02em; }
+ .brand svg { width: 20px; height: 20px; color: var(--trace); flex-shrink: 0; }
+ .brand span { color: var(--dim); font-weight: 500; font-size: 12px; }
+ .toolbar { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; }
+
+ button, select, input[type=number], input[type=text], input[type=password] {
+   font: 12px var(--sans);
+   color: var(--text);
+   background: var(--panel-alt);
+   border: 1px solid var(--line);
+   border-radius: 6px;
+   padding: 6px 11px;
+   transition: border-color 0.15s, background 0.15s, transform 0.08s;
+ }
+ button { cursor: pointer; font-weight: 500; }
+ button:hover, select:hover { border-color: var(--dim); }
+ button:active { transform: translateY(1px); }
+ button.on { border-color: var(--trace); color: var(--trace); background: var(--trace-fill); font-weight: 600; }
+ button.mic-live { border-color: var(--ok); color: var(--ok); background: rgba(30, 126, 52, .12); font-weight: 600; }
+ button.legacy-btn.active { border-color: var(--warn); color: var(--warn); background: rgba(196, 116, 0, .14); font-weight: 700; }
+ button.primary { background: var(--trace); color: #fff; border-color: var(--trace); font-weight: 600; }
+ button.primary:hover { filter: brightness(1.08); }
+ button:disabled { opacity: .45; cursor: default; transform: none; }
+
+ .status {
+   display: inline-flex;
+   align-items: center;
+   gap: 6px;
+   font: 600 11px var(--mono);
+   padding: 4px 10px;
+   border: 1px solid var(--line);
+   border-radius: 999px;
+   color: var(--dim);
+   background: var(--panel-alt);
+ }
+ .status::before {
+   content: "";
+   width: 7px;
+   height: 7px;
+   border-radius: 50%;
+   background: var(--dim);
+ }
+ .status.live { color: var(--ok); border-color: var(--ok); }
+ .status.live::before { background: var(--ok); box-shadow: 0 0 6px var(--ok); }
+ .status.sim { color: var(--warn); border-color: var(--warn); }
+ .status.sim::before { background: var(--warn); }
+ .status.fault { color: var(--alarm); border-color: var(--alarm); background: rgba(209, 46, 42, .1); }
+ .status.fault::before { background: var(--alarm); box-shadow: 0 0 6px var(--alarm); }
+
+ .banner {
+   display: flex;
+   justify-content: space-between;
+   align-items: center;
+   padding: 9px 18px;
+   background: rgba(212, 167, 44, .14);
+   border-bottom: 1px solid var(--warn);
+   font-size: 12px;
+ }
+ .banner.fault-banner {
+   background: rgba(209, 46, 42, .14);
+   border-bottom: 1px solid var(--alarm);
+   color: var(--alarm);
+   font-weight: 600;
+ }
+ .banner.voice-bar {
+   background: var(--panel-alt);
+   border-bottom: 1px solid var(--line);
+   font: 12px var(--mono);
+   color: var(--dim);
+   gap: 12px;
+ }
+ .banner.hidden { display: none; }
+
+ /* Layout */
+ .wrap {
+   max-width: 1440px;
+   margin: 0 auto;
+   padding: 16px 18px;
+   display: grid;
+   gap: 14px;
+   grid-template-columns: repeat(12, 1fr);
+ }
+ .panel {
+   background: var(--panel);
+   border: 1px solid var(--line);
+   border-radius: 10px;
+   padding: 14px 16px;
+   box-shadow: var(--shadow);
+   min-width: 0;
+ }
+ .panel h2 {
+   margin: 0 0 10px;
+   font-size: 11px;
+   font-weight: 700;
+   letter-spacing: .08em;
+   text-transform: uppercase;
+   color: var(--dim);
+   display: flex;
+   justify-content: space-between;
+   align-items: center;
+   gap: 8px;
+   flex-wrap: wrap;
+ }
+ .c12 { grid-column: span 12; }
+ .c6 { grid-column: span 6; }
+ .c4 { grid-column: span 4; }
+ @media (max-width: 980px) { .c4, .c6 { grid-column: span 12; } }
+
+ /* Hero Row */
+ .state-banner {
+   padding: 16px;
+   border-radius: 8px;
+   border: 2px solid var(--line);
+   background: var(--panel-alt);
+ }
+ .state-banner.ok { border-color: var(--ok); background: rgba(38, 122, 49, .10); color: var(--ok); }
+ .state-banner.warn { border-color: var(--warn); background: rgba(196, 116, 0, .12); color: var(--warn); }
+ .state-banner.alarm {
+   border-color: var(--alarm);
+   background: rgba(209, 46, 42, .16);
+   color: var(--alarm);
+   animation: pulseAlarm 1.1s infinite;
+ }
+ @keyframes pulseAlarm {
+   0%, 100% { box-shadow: 0 0 0 0 rgba(229, 83, 75, .55); }
+   50% { box-shadow: 0 0 0 8px rgba(229, 83, 75, 0); }
+ }
+ .state-word { font: 700 26px var(--mono); letter-spacing: .05em; line-height: 1.1; }
+ .state-hint { font-size: 12px; margin-top: 6px; color: var(--text); font-weight: 500; }
+ .eta-pill {
+   display: inline-block;
+   margin-top: 8px;
+   padding: 3px 8px;
+   border-radius: 5px;
+   font: 600 11px var(--mono);
+   background: var(--panel);
+   border: 1px solid var(--line);
+   color: var(--text);
+ }
+
+ .live-readout { display: flex; align-items: center; gap: 18px; padding: 6px 0; }
+ .big-num { font: 700 46px var(--mono); font-variant-numeric: tabular-nums; line-height: 1; letter-spacing: -.02em; }
+ .live-meta { font: 12px var(--mono); color: var(--dim); line-height: 1.55; }
+ .trend { font-weight: 600; font-size: 12px; font-family: var(--mono); padding: 2px 8px; border-radius: 999px; background: var(--panel-alt); border: 1px solid var(--line); }
+
+ .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+ .big-btn { padding: 10px 9px; font-weight: 600; font-size: 12px; border-radius: 8px; }
+
+ /* Expansion Modules Bar */
+ .module-grid {
+   display: grid;
+   grid-template-columns: repeat(4, 1fr);
+   gap: 12px;
+ }
+ @media (max-width: 980px) { .module-grid { grid-template-columns: repeat(2, 1fr); } }
+ @media (max-width: 560px) { .module-grid { grid-template-columns: 1fr; } }
+
+ .mod-card {
+   background: var(--panel-alt);
+   border: 1px solid var(--line);
+   border-radius: 8px;
+   padding: 11px 12px;
+   display: flex;
+   flex-direction: column;
+   justify-content: space-between;
+   gap: 8px;
+ }
+ .mod-head {
+   display: flex;
+   justify-content: space-between;
+   align-items: center;
+   gap: 8px;
+ }
+ .mod-title { font-weight: 700; font-size: 12px; }
+ .mod-pin { font: 600 10px var(--mono); color: var(--dim); }
+ .mod-body { font: 12px var(--mono); color: var(--dim); }
+ .mod-val { font: 700 18px var(--mono); color: var(--text); }
+ .mod-controls { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 2px; }
+ .mod-controls button { padding: 4px 8px; font-size: 11px; }
+
+ /* Mini Stats Strip */
+ .stats-strip {
+   display: grid;
+   grid-template-columns: repeat(6, 1fr);
+   gap: 10px;
+ }
+ .stat-box {
+   background: var(--panel-alt);
+   border: 1px solid var(--line);
+   border-radius: 8px;
+   padding: 8px 12px;
+ }
+ .stat-box .k { font-size: 10px; text-transform: uppercase; letter-spacing: .07em; color: var(--dim); font-weight: 600; }
+ .stat-box .v { font: 700 17px var(--mono); margin-top: 2px; font-variant-numeric: tabular-nums; }
+ @media (max-width: 900px) { .stats-strip { grid-template-columns: repeat(3, 1fr); } }
+ @media (max-width: 540px) { .stats-strip { grid-template-columns: repeat(2, 1fr); } }
+
+ /* Charts */
+ .chart { position: relative; width: 100%; height: 310px; }
+ .chart-rain { position: relative; width: 100%; height: 210px; }
+ canvas { width: 100%; height: 100%; display: block; }
+ .legend { display: flex; gap: 16px; font: 11px var(--mono); color: var(--dim); flex-wrap: wrap; margin-bottom: 8px; }
+ .legend i { display: inline-block; width: 14px; height: 2px; vertical-align: middle; margin-right: 6px; }
+
+ .inline-settings {
+   display: flex;
+   gap: 14px;
+   flex-wrap: wrap;
+   align-items: center;
+   margin-top: 10px;
+   padding-top: 10px;
+   border-top: 1px solid var(--line);
+   font-size: 12px;
+   color: var(--dim);
+ }
+ .inline-settings input[type=number] { width: 76px; padding: 4px 8px; }
+
+ /* Voice Guide Chips */
+ .cmd-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+ .cmd-chip {
+   font: 11px var(--mono);
+   padding: 3px 8px;
+   border-radius: 5px;
+   background: var(--panel-alt);
+   border: 1px solid var(--line);
+   color: var(--text);
+ }
+
+ /* Tables & Logs */
+ table { width: 100%; border-collapse: collapse; font: 12px var(--mono); }
+ th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+ th { color: var(--dim); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+ td.r, th.r { text-align: right; }
+ .empty { color: var(--dim); padding: 16px 0; text-align: center; font-size: 12px; }
+
+ .filters { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; align-items: center; }
+ .log { max-height: 220px; overflow-y: auto; font: 12px var(--mono); }
+ .row { display: grid; grid-template-columns: 78px 60px 1fr; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+ .tag { font-size: 10px; font-weight: 700; letter-spacing: .05em; }
+ .tag.alarm { color: var(--alarm); } .tag.ok { color: var(--ok); } .tag.info { color: var(--dim); }
+
+ /* SMS Drawer */
+ .sms-grid {
+   margin-top: 12px;
+   display: grid;
+   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+   gap: 10px;
+ }
+ .field { display: flex; flex-direction: column; gap: 4px; }
+ .field label { color: var(--dim); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+ .field input, .field select { width: 100%; }
+ .sms-preview {
+   margin-top: 10px;
+   padding: 10px 12px;
+   border-radius: 6px;
+   background: var(--panel-alt);
+   border: 1px dashed var(--line);
+   font: 11px/1.45 var(--mono);
+   color: var(--text);
+   white-space: pre-wrap;
+ }
+ .note { color: var(--dim); font-size: 11px; margin-top: 8px; line-height: 1.4; }
+ details summary { cursor: pointer; color: var(--dim); font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+
+ /* Modal for Legacy Security Code */
+ .modal-backdrop {
+   position: fixed;
+   inset: 0;
+   background: rgba(0, 0, 0, 0.55);
+   display: flex;
+   align-items: center;
+   justify-content: center;
+   z-index: 100;
+   padding: 16px;
+ }
+ .modal-backdrop.hidden { display: none; }
+ .modal-card {
+   background: var(--panel);
+   border: 1px solid var(--line);
+   border-radius: 10px;
+   padding: 18px 20px;
+   width: 100%;
+   max-width: 360px;
+   box-shadow: var(--shadow);
+ }
+ .modal-card h3 { margin: 0 0 6px; font-size: 15px; }
+ .modal-card p { margin: 0 0 12px; color: var(--dim); font-size: 12px; }
+ .modal-card input { width: 100%; font: 700 18px var(--mono); text-align: center; letter-spacing: .25em; margin-bottom: 10px; }
+ .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+ .modal-err { color: var(--alarm); font-size: 11px; margin-bottom: 8px; min-height: 15px; }
+
+ /* Focus / Kiosk Mode */
+ body.kiosk .kiosk-hide { display: none !important; }
+ body.kiosk .chart { height: 380px; }
+</style>
+</head>
+<body>
+
+<div class="top">
+ <div class="top-left">
+   <div class="brand">
+     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+       <path d="M12 2c1 3 4 4.5 4 8a4 4 0 1 1-8 0c0-1.5.5-2.8 1.5-4"/>
+       <path d="M4 20h16"/>
+     </svg>
+     KITCHEN SMOKE MONITOR <span id="hwSubtitle">FC-22 · Soil/Rain · Actuators · Uno R3</span>
+   </div>
+   <span class="status" id="link">DISCONNECTED</span>
+   <span class="status" id="sensorHealth">SENSOR: IDLE</span>
+ </div>
+ <div class="toolbar">
+   <button id="legacyBtn" class="legacy-btn" title="Enter security PIN to switch between Expanded Hub and Legacy 3-Wire Smoke System">Legacy Mode: OFF</button>
+   <button id="micBtn" title="Control dashboard hands-free with your voice">Voice Control: OFF</button>
+   <select id="preset" title="Kitchen Sensitivity Mode">
+     <option value="night">Night / Strict</option>
+     <option value="normal" selected>Normal Kitchen</option>
+     <option value="frying">Frying / High Heat</option>
+     <option value="custom">Custom</option>
+   </select>
+   <button id="cookBtn">Cooking Mode (15m)</button>
+   <select id="themeSelect" title="Theme">
+     <option value="daylight">Kitchen Daylight</option>
+     <option value="dark">Industrial Dark</option>
+     <option value="oled">OLED Night</option>
+   </select>
+   <button id="kioskBtn">Focus</button>
+   <button id="sim">Simulate</button>
+   <button id="connect" class="primary">Connect Arduino</button>
+ </div>
+</div>
+
+<div class="banner voice-bar hidden" id="voiceBanner">
+ <span><b>MIC LISTENING:</b> <span id="heardText">Say a command like "Status report", "Calibrate clean air", "Open vent", or "Silence alarm"...</span></span>
+ <span id="lastCmdLbl"></span>
+</div>
+
+<div class="banner hidden" id="legacyBanner">
+ <span><b>LEGACY SYSTEM ACTIVE:</b> Expansion sensors (Soil/Rain, Buzzer, External Light, Servo) are bypassed. Running original FC-22 smoke-only telemetry.</span>
+ <button id="exitLegacyQuick">Restore Expanded Hub</button>
+</div>
+
+<div class="banner hidden" id="warmupBanner">
+ <span>FC-22 heater warming up (<b id="warmupSec">45</b>s remaining) — readings may drift until stabilized.</span>
+ <button id="dismissWarmup">Dismiss</button>
+</div>
+
+<div class="banner fault-banner hidden" id="faultBanner">
+ <span>SENSOR WIRE FAULT: Reading pinned at 0 or 1023. Check FC-22 A0, 5V, and GND jumper wires!</span>
+</div>
+
+<div class="wrap">
+ <!-- Hero Row -->
+ <div class="panel c4">
+   <h2><span>Kitchen & Perimeter Status</span><span id="cookTimerLbl"></span></h2>
+   <div class="state-banner" id="stateBanner">
+     <div class="state-word" id="stateWord">WAITING</div>
+     <div class="state-hint" id="stateHint">Connect Arduino or click Simulate</div>
+     <div class="eta-pill" id="etaLbl">Forecast: awaiting live telemetry</div>
+   </div>
+ </div>
+
+ <div class="panel c4">
+   <h2><span>Live Telemetry & Purity</span><span class="trend" id="trendLbl">→ steady</span></h2>
+   <div class="live-readout">
+     <div class="big-num" id="kCur">—</div>
+     <div class="live-meta">
+       <div id="purityLbl">Air Purity: — · Est. — ppm</div>
+       <div id="baselineLbl">Baseline: not calibrated</div>
+       <div id="kCurS">no data</div>
+     </div>
+   </div>
+ </div>
+
+ <div class="panel c4">
+   <h2><span>Alarm, Calibration & Diagnostics</span><span id="rateLbl">0.0 Hz</span></h2>
+   <div class="action-grid">
+     <button id="ackBtn" class="big-btn">Silence Alarm</button>
+     <button id="calBtn" class="big-btn">Calibrate Clean Air</button>
+     <button id="testBtn" class="big-btn">Test Audio, LED & Servo</button>
+     <button id="soundBtn" class="big-btn">Audio: Siren</button>
+     <button id="voiceBtn" class="big-btn on">Voice Alerts: ON</button>
+     <button id="reportBtn" class="big-btn">Download Report</button>
+   </div>
+ </div>
+
+ <!-- Modular Hardware Expansion Panel (Hidden in Legacy Mode) -->
+ <div class="panel c12 ext-only kiosk-hide" id="expansionPanel">
+   <h2>
+     <span>Modular Hardware Expansion & Actuators (Toggle Any Module On/Off)</span>
+     <span id="hwSyncLbl">Synced with Uno R3</span>
+   </h2>
+   <div class="module-grid">
+     <!-- Module 1: Soil Moisture -> Rain Sensor -->
+     <div class="mod-card">
+       <div class="mod-head">
+         <span class="mod-title">Soil → Rain / Leak Sensor</span>
+         <span class="mod-pin">PIN A1</span>
+       </div>
+       <div class="mod-body">
+         <div class="mod-val" id="rainStatusVal">DRY (0% wet)</div>
+         <div id="rainRawLbl">Raw ADC: — · Alert &lt; 500</div>
+       </div>
+       <div class="mod-controls">
+         <button id="togRain" class="on">Enabled</button>
+         <label style="font-size:11px;color:var(--dim)">Trig &lt;
+           <input type="number" id="rainThr" min="50" max="1000" value="500" style="width:62px;padding:3px 6px">
+         </label>
+       </div>
+     </div>
+
+     <!-- Module 2: Hardware Piezo Buzzer -->
+     <div class="mod-card">
+       <div class="mod-head">
+         <span class="mod-title">Hardware Piezo Buzzer</span>
+         <span class="mod-pin">PIN D8</span>
+       </div>
+       <div class="mod-body">
+         <div class="mod-val" id="buzzerStatusVal">ARMED</div>
+         <div>Dual-tone alarm (Smoke 2.2kHz / Rain 1.4kHz)</div>
+       </div>
+       <div class="mod-controls">
+         <button id="togBuzzer" class="on">Buzzer: ON</button>
+       </div>
+     </div>
+
+     <!-- Module 3: Strobe Warning Light -->
+     <div class="mod-card">
+       <div class="mod-head">
+         <span class="mod-title">Strobe Warning Light</span>
+         <span class="mod-pin">PIN D13</span>
+       </div>
+       <div class="mod-body">
+         <div class="mod-val" id="lightStatusVal">HEARTBEAT</div>
+         <div>120ms rapid strobe on Smoke or Rain alert</div>
+       </div>
+       <div class="mod-controls">
+         <button id="togLight" class="on">Light: ON</button>
+       </div>
+     </div>
+
+     <!-- Module 4: Servo Vent / Skylight Actuator -->
+     <div class="mod-card">
+       <div class="mod-head">
+         <span class="mod-title">Vent / Skylight Servo</span>
+         <span class="mod-pin">PIN D9</span>
+       </div>
+       <div class="mod-body">
+         <div class="mod-val" id="servoStatusVal">DISABLED</div>
+         <div>Opens on smoke; closes skylight on rain</div>
+       </div>
+       <div class="mod-controls">
+         <button id="togServo">Servo: OFF</button>
+         <button id="srvAuto" class="on" disabled>Auto</button>
+         <button id="srvOpen" disabled>Open (90°)</button>
+         <button id="srvClose" disabled>Close (0°)</button>
+       </div>
+     </div>
+   </div>
+ </div>
+
+ <!-- Session Summary Strip -->
+ <div class="c12 stats-strip kiosk-hide">
+   <div class="stat-box"><div class="k">Air Purity</div><div class="v" id="kPurity">—</div></div>
+   <div class="stat-box"><div class="k">Est. Gas/Smoke</div><div class="v" id="kPpm">—</div></div>
+   <div class="stat-box"><div class="k">1m Average</div><div class="v" id="kAvg">—</div></div>
+   <div class="stat-box"><div class="k">Session Peak</div><div class="v" id="kPeak">—</div></div>
+   <div class="stat-box"><div class="k">Alarm Episodes</div><div class="v" id="kEp">0</div></div>
+   <div class="stat-box"><div class="k">Uptime</div><div class="v" id="kUp">0s</div></div>
+ </div>
+
+ <!-- Hands-Free Voice Command Reference -->
+ <div class="panel c12 kiosk-hide">
+   <h2>
+     <span>Hands-Free Voice Commands (Click "Voice Control" in Top Bar to Enable)</span>
+     <span id="speechSupportLbl">Checking speech engine...</span>
+   </h2>
+   <div class="cmd-chips">
+     <span class="cmd-chip">"Status report" / "Rain status"</span>
+     <span class="cmd-chip">"Silence alarm" / "Stop alarm"</span>
+     <span class="cmd-chip">"Calibrate clean air"</span>
+     <span class="cmd-chip">"Cooking mode" / "Normal mode"</span>
+     <span class="cmd-chip">"Open vent" / "Close vent" / "Auto vent"</span>
+     <span class="cmd-chip">"Test system"</span>
+     <span class="cmd-chip">"Start simulation" / "Stop simulation"</span>
+     <span class="cmd-chip">"Download report" / "Export CSV"</span>
+     <span class="cmd-chip">"Dark mode" / "Light mode"</span>
+   </div>
+ </div>
+
+ <!-- Main Smoke Chart -->
+ <div class="panel c12">
+   <h2>
+     <span>Smoke Level Over Time (FC-22 · Pin A0)</span>
+     <span class="toolbar">
+       <button class="rng" data-r="60">1m</button>
+       <button class="rng on" data-r="300">5m</button>
+       <button class="rng" data-r="900">15m</button>
+       <button class="rng" data-r="3600">1h</button>
+       <button class="rng" data-r="0">All</button>
+       <button id="pauseBtn">Pause</button>
+       <button id="csvBtn">Export CSV</button>
+       <button id="clearBtn" class="kiosk-hide">Clear</button>
+     </span>
+   </h2>
+   <div class="legend">
+     <span><i style="background:var(--trace);opacity:.3"></i>smoke raw</span>
+     <span><i style="background:var(--trace)"></i>smoke filtered</span>
+     <span><i style="background:var(--warn);border-top:1px dashed var(--warn);height:0"></i>ventilate <b id="warnLbl"></b></span>
+     <span><i style="background:var(--alarm);border-top:1px dashed var(--alarm);height:0"></i>alarm <b id="thrLbl"></b></span>
+   </div>
+   <div class="chart"><canvas id="chart"></canvas></div>
+   <div class="inline-settings kiosk-hide">
+     <label>Ventilate at <input type="number" id="warnThr" min="0" max="1023" value="300"></label>
+     <label>Alarm at <input type="number" id="thr" min="0" max="1023" value="400"></label>
+     <label>Signal Filter
+       <select id="filterType">
+         <option value="ema" selected>EMA + Median (Best)</option>
+         <option value="sma">Moving Average</option>
+         <option value="none">Off (Raw)</option>
+       </select>
+     </label>
+     <label>Filter Strength
+       <select id="smooth">
+         <option value="3">Light (3)</option>
+         <option value="8" selected>Balanced (8)</option>
+         <option value="15">Heavy (15)</option>
+         <option value="25">Ultra Smooth (25)</option>
+       </select>
+     </label>
+     <label><input type="checkbox" id="autoReport"> Auto-save report after alarm</label>
+     <button id="notifyBtn">Desktop Alerts</button>
+     <span id="dropLbl">Dropped: 0</span>
+   </div>
+ </div>
+
+ <!-- Separate Moisture / Rain Sensor Chart -->
+ <div class="panel c12 ext-only" id="rainChartPanel">
+   <h2>
+     <span>Soil-to-Rain Moisture Level Over Time (Pin A1)</span>
+     <span id="rainChartSummary" style="font:600 11px var(--mono);color:var(--rain)">Current: 0% wet (Raw 1023)</span>
+   </h2>
+   <div class="legend">
+     <span><i style="background:var(--rain)"></i>surface wetness % (0% dry → 100% soaked)</span>
+     <span><i style="background:var(--alarm);border-top:1px dashed var(--alarm);height:0"></i>rain trigger <b id="rainTrigPctLbl">68%</b></span>
+   </div>
+   <div class="chart-rain"><canvas id="rainChart"></canvas></div>
+ </div>
+
+ <!-- Bottom Section: Episodes & Log -->
+ <div class="panel c6 kiosk-hide">
+   <h2><span>Alarm Episodes</span><span id="epCount">0</span></h2>
+   <table>
+     <thead><tr><th>Start Time</th><th>Type</th><th>Duration</th><th class="r">Peak</th><th>State</th></tr></thead>
+     <tbody id="eps"></tbody>
+   </table>
+   <div class="empty" id="epsEmpty">No alarms recorded</div>
+ </div>
+
+ <div class="panel c6 kiosk-hide">
+   <h2><span>Event Log</span><span id="logCount">0</span></h2>
+   <div class="filters">
+     <button class="lf on" data-f="all">All</button>
+     <button class="lf" data-f="alarm">Alarm</button>
+     <button class="lf" data-f="ok">Clear</button>
+     <button class="lf" data-f="info">System</button>
+     <input type="text" id="search" placeholder="filter text" style="flex:1;min-width:100px">
+   </div>
+   <div class="log" id="log"></div>
+ </div>
+
+ <!-- Bottom Drawer: Detailed SMS Alerts & Security Code -->
+ <div class="panel c12 kiosk-hide">
+   <details>
+     <summary>Detailed SMS Alerts & Legacy Access PIN (Twilio or Webhook)</summary>
+     <div class="sms-grid">
+       <div class="field">
+         <label>Provider</label>
+         <select id="smsProvider">
+           <option value="twilio">Twilio REST API</option>
+           <option value="webhook">Custom SMS Webhook (JSON POST)</option>
+         </select>
+       </div>
+       <div class="field"><label>To Phone Number</label><input type="text" id="smsTo" placeholder="+15551234567"></div>
+       <div class="field twilio-only"><label>From Phone Number</label><input type="text" id="smsFrom" placeholder="+15559876543"></div>
+       <div class="field twilio-only"><label>Twilio Account SID</label><input type="text" id="smsSid" placeholder="ACxxxxxxxxxxxxxxxx"></div>
+       <div class="field twilio-only"><label>Twilio Auth Token</label><input type="password" id="smsToken" placeholder="Auth Token"></div>
+       <div class="field webhook-only" style="display:none"><label>Webhook URL</label><input type="text" id="smsWebhook" placeholder="http://127.0.0.1:8787/webhook"></div>
+       <div class="field"><label>Location / Zone Tag</label><input type="text" id="smsZone" placeholder="Main Kitchen & Skylight"></div>
+       <div class="field"><label>Legacy Mode Access PIN</label><input type="text" id="legacyPinInput" maxlength="8" placeholder="1234"></div>
+     </div>
+     <div class="toolbar" style="margin-top:10px">
+       <button id="saveSms" class="primary">Save Settings</button>
+       <button id="testSms">Send Detailed Test SMS</button>
+       <label class="note" style="margin:0 8px">Cooldown
+         <select id="cool"><option value="60">1 min</option><option value="300" selected>5 min</option><option value="900">15 min</option></select>
+       </label>
+       <label class="note" style="margin:0 8px"><input type="checkbox" id="smsClear" checked> Send Detailed "All Clear" Summary SMS</label>
+       <span class="note" id="smsInfo" style="margin:0"></span>
+     </div>
+     <div class="sms-preview" id="smsPreview">Live SMS Payload Preview will appear here...</div>
+     <div class="note">Settings are stored locally in your browser. Detailed SMS alerts include Smoke ADC, Air Purity %, Est. PPM, Rate-of-Rise, Rain Sensor status, and Servo Vent state.</div>
+   </details>
+ </div>
+</div>
+
+<!-- Security PIN Modal for Switching to Legacy System -->
+<div class="modal-backdrop hidden" id="pinModal">
+ <div class="modal-card">
+   <h3 id="pinModalTitle">Switch to Legacy System</h3>
+   <p id="pinModalDesc">Enter the 4-digit security code to bypass expansion sensors and revert to the legacy smoke-only system (Default: 1234).</p>
+   <input type="password" id="pinField" maxlength="8" placeholder="••••" autocomplete="off">
+   <div class="modal-err" id="pinErr"></div>
+   <div class="modal-actions">
+     <button id="pinCancel">Cancel</button>
+     <button id="pinConfirm" class="primary">Verify & Switch</button>
+   </div>
+ </div>
+</div>
+
+<script>
+const CONFIG = { maxValue: 1023, baud: 9600, maxSamples: 20000, warmupSeconds: 45 };
+const PRESETS = {
+ night: { warn: 240, alarm: 320 },
+ normal: { warn: 300, alarm: 400 },
+ frying: { warn: 420, alarm: 550 }
+};
+
+const $ = id => document.getElementById(id);
+const samples = [];
+let events = [], episodes = [];
+let rangeSec = 300, filter = "all", paused = false, alarmOn = false, silenced = false;
+let droppedLines = 0, lastAlertAt = 0, hoverX = null, hoverRainX = null, startedAt = Date.now();
+let port = null, reader = null, writer = null, simTimer = null;
+let cookingUntil = 0, prevPreset = "normal", baseline = null, calibrating = false, calSamples = [];
+let warmupTimer = null, warmupLeft = 0;
+let alarmLoopTimer = null, lastSpokenAt = 0;
+let emaState = null;
+let recognition = null, micListening = false;
+let latestRainRaw = 1023, latestRainAlarm = false, latestServoAngle = -1;
+
+const SETTINGS_KEY = "kitchenSmokeSettings_v6";
+const HISTORY_KEY = "kitchenSmokeHistory_v6";
+let settings = {
+ theme: "daylight", preset: "normal", warnThr: 300, alarmThr: 400,
+ filterType: "ema", smooth: 8, soundMode: "siren", voiceAlerts: true,
+ autoReport: false, kiosk: false,
+ legacyMode: false, legacyPin: "1234",
+ enRain: true, rainThr: 500,
+ enBuzzer: true, enLight: true,
+ enServo: false, servoMode: "auto",
+ smsProvider: "twilio", smsTo: "", smsFrom: "", smsSid: "", smsToken: "",
+ smsWebhook: "", smsZone: "Main Kitchen", smsCool: 300, smsClear: true
+};
+
+// ===== Utilities =====
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtT = t => new Date(t).toLocaleTimeString([], { hour:"2-digit", minute:"2-digit", second:"2-digit" });
+const fmtDur = ms => { const s = Math.max(0, Math.round(ms / 1000)); const m = Math.floor(s / 60);
+ return m ? `${m}:${String(s % 60).padStart(2, "0")}` : `${s}s`; };
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+function saveSettings() {
+ localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...settings, baseline }));
+ updateSmsPreview();
+}
+function saveHistory() {
+ localStorage.setItem(HISTORY_KEY, JSON.stringify({
+   episodes: episodes.slice(0, 100), events: events.slice(0, 200)
+ }));
+}
+function log(kind, msg) {
+ events.unshift({ t: Date.now(), kind, msg });
+ if (events.length > 500) events.pop();
+ saveHistory();
+ renderLog();
+}
+
+// ===== Digital Signal Filter (Median + EMA / SMA) =====
+function applyLiveFilter(rawVal) {
+ if (settings.filterType === "none") {
+   emaState = rawVal;
+   return rawVal;
+ }
+ const tail = samples.slice(-2).map(s => s.raw);
+ tail.push(rawVal);
+ tail.sort((a, b) => a - b);
+ const med = tail[Math.floor(tail.length / 2)];
+
+ const n = Math.max(1, settings.smooth);
+ if (settings.filterType === "sma") {
+   const win = samples.slice(-(n - 1)).map(s => s.v);
+   win.push(med);
+   return Math.round(win.reduce((a, b) => a + b, 0) / win.length);
+ }
+ const alpha = 2 / (n + 1);
+ emaState = (emaState === null) ? med : (alpha * med + (1 - alpha) * emaState);
+ return Math.round(emaState);
+}
+
+// ===== Air Purity, PPM & Rain Wetness Estimation =====
+function calcMetrics(v) {
+ const base = baseline || 120;
+ const span = Math.max(80, settings.alarmThr - base);
+ const ratio = Math.max(0, (v - base) / span);
+ const purity = Math.max(0, Math.min(100, Math.round(100 - ratio * 85)));
+ const ppm = Math.max(20, Math.round(25 + Math.pow(v / 1023, 1.65) * 1800));
+ return { purity, ppm };
+}
+
+function calcWetnessPct(raw) {
+ const pct = Math.round(((1023 - Math.max(250, Math.min(1023, raw))) / (1023 - 250)) * 100);
+ return Math.max(0, Math.min(100, pct));
+}
+
+// ===== Speech Synthesis & Browser Audio =====
+function speakNow(text) {
+ if (!("speechSynthesis" in window)) return;
+ window.speechSynthesis.cancel();
+ const u = new SpeechSynthesisUtterance(text);
+ u.rate = 1.05;
+ u.pitch = 1.0;
+ window.speechSynthesis.speak(u);
+}
+
+function speakAlert(text) {
+ if (!settings.voiceAlerts || !("speechSynthesis" in window)) return;
+ const now = Date.now();
+ if (now - lastSpokenAt < 6500) return;
+ lastSpokenAt = now;
+ speakNow(text);
+}
+
+function playSingleTone() {
+ if (settings.soundMode === "off") return;
+ const Ctx = window.AudioContext || window.webkitAudioContext;
+ if (!Ctx) return;
+ const ctx = new Ctx(), o = ctx.createOscillator(), g = ctx.createGain();
+ o.connect(g); g.connect(ctx.destination);
+ if (settings.soundMode === "siren") {
+   o.type = "sawtooth";
+   o.frequency.setValueAtTime(1150, ctx.currentTime);
+   o.frequency.linearRampToValueAtTime(1850, ctx.currentTime + 0.28);
+   o.frequency.linearRampToValueAtTime(1150, ctx.currentTime + 0.56);
+   g.gain.value = 0.12;
+   o.start(); o.stop(ctx.currentTime + 0.58);
+ } else {
+   o.type = "square"; o.frequency.value = 1750; g.gain.value = 0.1;
+   o.start(); o.stop(ctx.currentTime + 0.35);
+ }
+}
+
+function startAlarmLoop(alertMsg) {
+ if (silenced || alarmLoopTimer) return;
+ playSingleTone();
+ speakAlert(alertMsg);
+ alarmLoopTimer = setInterval(() => {
+   if (!alarmOn || silenced) { stopAlarmLoop(); return; }
+   playSingleTone();
+   speakAlert(alertMsg);
+ }, 2600);
+}
+
+function stopAlarmLoop() {
+ if (alarmLoopTimer) {
+   clearInterval(alarmLoopTimer);
+   alarmLoopTimer = null;
+ }
+ if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+}
+
+// ===== Detailed SMS Builder =====
+function buildDetailedSms(eventType, smokeVal, rainRaw, rainTriggered, epData) {
+ const nowStr = new Date().toLocaleString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", month: "short", day: "numeric" });
+ const zone = settings.smsZone || "Main Kitchen";
+ const { purity, ppm } = calcMetrics(smokeVal);
+ const wetPct = calcWetnessPct(rainRaw);
+
+ const recent = samples.slice(-6);
+ let rocStr = "0.0/s";
+ if (recent.length >= 2) {
+   const dt = Math.max(0.5, (recent[recent.length - 1].t - recent[0].t) / 1000);
+   const slope = (recent[recent.length - 1].v - recent[0].v) / dt;
+   rocStr = `${slope >= 0 ? "+" : ""}${slope.toFixed(1)}/s`;
+ }
+
+ const servoTxt = settings.legacyMode || !settings.enServo
+   ? "Disabled/Legacy"
+   : (latestServoAngle >= 0 ? `${latestServoAngle}° (${latestServoAngle > 45 ? "OPEN" : "CLOSED"})` : settings.servoMode.toUpperCase());
+
+ if (eventType === "CLEAR") {
+   const durStr = epData ? fmtDur(Date.now() - epData.start) : "N/A";
+   const peakStr = epData ? epData.peak : smokeVal;
+   return [
+     `[ALL CLEAR] ${zone} (${nowStr})`,
+     `• Incident Duration: ${durStr} | Peak Smoke: ${peakStr}`,
+     `• Current Air: ${smokeVal}/1023 (Purity ${purity}%, ~${ppm} ppm)`,
+     settings.legacyMode ? `• Mode: Legacy Smoke-Only` : `• Rain/Moisture: ${rainTriggered ? "WET" : "DRY"} (${wetPct}% wet, raw ${rainRaw}) | Vent Servo: ${servoTxt}`
+   ].join("\n");
+ }
+
+ const header = eventType === "TEST"
+   ? `[SYSTEM TEST] ${zone} (${nowStr})`
+   : `[CRITICAL ALERT: ${eventType}] ${zone} (${nowStr})`;
+
+ const lines = [
+   header,
+   `• Smoke Level: ${smokeVal} / ${settings.alarmThr} thr (Trend: ${rocStr})`,
+   `• Air Quality: ${purity}% Purity (~${ppm} ppm est.)`
+ ];
+
+ if (!settings.legacyMode && settings.enRain) {
+   lines.push(`• Rain/Water Sensor: ${rainTriggered ? "RAIN/WATER DETECTED" : "Dry"} (${wetPct}% wet, raw ${rainRaw} < ${settings.rainThr})`);
+ }
+ if (!settings.legacyMode) {
+   lines.push(`• Actuators: Buzzer ${settings.enBuzzer ? "ON" : "OFF"} | Strobe ${settings.enLight ? "ON" : "OFF"} | Servo ${servoTxt}`);
+ }
+ lines.push(`Action: Check stove, windows & ventilation immediately.`);
+ return lines.join("\n");
+}
+
+function updateSmsPreview() {
+ const latest = samples[samples.length - 1];
+ const v = latest ? latest.v : 425;
+ $("smsPreview").textContent = "SAMPLE DETAILED SMS PAYLOAD:\n" + buildDetailedSms("SMOKE + ENV", v, latestRainRaw, latestRainAlarm, null);
+}
+
+async function sendSms(text) {
+ if (settings.smsProvider === "webhook") {
+   if (!settings.smsWebhook) { log("info", "SMS webhook URL not configured"); return false; }
+   try {
+     const r = await fetch(settings.smsWebhook, {
+       method: "POST",
+       headers: { "Content-Type": "application/json" },
+       body: JSON.stringify({ to: settings.smsTo, message: text, value1: text })
+     });
+     log(r.ok ? "ok" : "alarm", r.ok ? "Detailed SMS webhook triggered" : "SMS webhook returned error " + r.status);
+     return r.ok;
+   } catch { log("alarm", "SMS webhook unreachable"); return false; }
+ }
+
+ if (!settings.smsSid || !settings.smsToken || !settings.smsFrom || !settings.smsTo) {
+   log("info", "Twilio SMS not configured");
+   return false;
+ }
+ try {
+   const url = `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(settings.smsSid)}/Messages.json`;
+   const body = new URLSearchParams({ To: settings.smsTo, From: settings.smsFrom, Body: text });
+   const auth = btoa(`${settings.smsSid}:${settings.smsToken}`);
+   const r = await fetch(url, {
+     method: "POST",
+     headers: { "Authorization": `Basic ${auth}`, "Content-Type": "application/x-www-form-urlencoded" },
+     body
+   });
+   log(r.ok ? "ok" : "alarm", r.ok ? `Detailed SMS sent to ${settings.smsTo}` : `Twilio error (${r.status})`);
+   return r.ok;
+ } catch {
+   log("alarm", "Twilio SMS failed (network or CORS restriction)");
+   return false;
+ }
+}
+
+// ===== Legacy Security Code Modal & Sync =====
+function openPinModal() {
+ $("pinModalTitle").textContent = settings.legacyMode ? "Exit Legacy System" : "Enter Legacy System";
+ $("pinModalDesc").textContent = settings.legacyMode
+   ? "Enter your security code to re-enable Soil/Rain sensor, Buzzer, External Light, and Servo modules."
+   : "Enter your security code to disable expansion modules and revert to the legacy 3-wire smoke-only system.";
+ $("pinField").value = "";
+ $("pinErr").textContent = "";
+ $("pinModal").classList.remove("hidden");
+ setTimeout(() => $("pinField").focus(), 50);
+}
+
+function applyLegacyUI() {
+ document.body.classList.toggle("legacy-active", settings.legacyMode);
+ const btn = $("legacyBtn");
+ const banner = $("legacyBanner");
+ if (settings.legacyMode) {
+   btn.textContent = "Legacy Mode: ON";
+   btn.classList.add("active");
+   banner.classList.remove("hidden");
+   $("hwSubtitle").textContent = "FC-22 · Uno R3 (Legacy 3-Wire Mode)";
+ } else {
+   btn.textContent = "Legacy Mode: OFF";
+   btn.classList.remove("active");
+   banner.classList.add("hidden");
+   $("hwSubtitle").textContent = "FC-22 · Soil/Rain · Actuators · Uno R3";
+ }
+ syncHardwareConfig();
+ drawAllCharts();
+ updateSmsPreview();
+}
+
+$("legacyBtn").onclick = openPinModal;
+$("exitLegacyQuick").onclick = openPinModal;
+$("pinCancel").onclick = () => $("pinModal").classList.add("hidden");
+$("pinField").onkeydown = e => { if (e.key === "Enter") $("pinConfirm").click(); };
+
+$("pinConfirm").onclick = () => {
+ const entered = $("pinField").value.trim();
+ const expected = settings.legacyPin || "1234";
+ if (entered !== expected) {
+   $("pinErr").textContent = "Invalid security code. Try again.";
+   $("pinField").value = "";
+   $("pinField").focus();
+   return;
+ }
+ $("pinModal").classList.add("hidden");
+ settings.legacyMode = !settings.legacyMode;
+ saveSettings();
+ applyLegacyUI();
+ log("info", settings.legacyMode ? "Authenticated: Switched to LEGACY smoke-only mode" : "Authenticated: Restored EXPANDED multi-sensor hub");
+ speakNow(settings.legacyMode ? "Legacy smoke-only system activated." : "Expanded environmental hub restored.");
+};
+
+// ===== Hardware Expansion Sync =====
+function syncHardwareConfig() {
+ sendCmd(`LEGACY:${settings.legacyMode ? 1 : 0}`);
+ if (!settings.legacyMode) {
+   sendCmd(`CFG:${settings.enRain ? 1 : 0},${settings.enBuzzer ? 1 : 0},${settings.enLight ? 1 : 0},${settings.enServo ? 1 : 0}`);
+   sendCmd(`RTHR:${settings.rainThr}`);
+   const angle = settings.servoMode === "open" ? 90 : (settings.servoMode === "close" ? 0 : -1);
+   sendCmd(`SRV:${angle}`);
+ }
+ updateModuleCardsUI();
+}
+
+function updateModuleCardsUI() {
+ // Rain sensor card & chart visibility
+ $("togRain").textContent = settings.enRain ? "Enabled" : "Disabled";
+ $("togRain").classList.toggle("on", settings.enRain);
+ $("rainThr").value = settings.rainThr;
+ $("rainTrigPctLbl").textContent = calcWetnessPct(settings.rainThr) + "%";
+ $("rainChartPanel").style.display = (!settings.legacyMode && settings.enRain) ? "" : "none";
+
+ if (!settings.enRain) {
+   $("rainStatusVal").textContent = "OFF";
+   $("rainStatusVal").style.color = "var(--dim)";
+ }
+
+ // Buzzer card
+ $("togBuzzer").textContent = settings.enBuzzer ? "Buzzer: ON" : "Buzzer: OFF";
+ $("togBuzzer").classList.toggle("on", settings.enBuzzer);
+ $("buzzerStatusVal").textContent = settings.enBuzzer ? "ARMED (D8)" : "MUTED";
+ $("buzzerStatusVal").style.color = settings.enBuzzer ? "var(--ok)" : "var(--dim)";
+
+ // Light card
+ $("togLight").textContent = settings.enLight ? "Light: ON" : "Light: OFF";
+ $("togLight").classList.toggle("on", settings.enLight);
+ $("lightStatusVal").textContent = settings.enLight ? "ACTIVE (D13)" : "OFF";
+ $("lightStatusVal").style.color = settings.enLight ? "var(--ok)" : "var(--dim)";
+
+ // Servo card
+ $("togServo").textContent = settings.enServo ? "Servo: ON" : "Servo: OFF";
+ $("togServo").classList.toggle("on", settings.enServo);
+ $("srvAuto").disabled = !settings.enServo;
+ $("srvOpen").disabled = !settings.enServo;
+ $("srvClose").disabled = !settings.enServo;
+ $("srvAuto").classList.toggle("on", settings.servoMode === "auto");
+ $("srvOpen").classList.toggle("on", settings.servoMode === "open");
+ $("srvClose").classList.toggle("on", settings.servoMode === "close");
+
+ if (!settings.enServo) {
+   $("servoStatusVal").textContent = "DISABLED";
+   $("servoStatusVal").style.color = "var(--dim)";
+ } else {
+   const posTxt = latestServoAngle >= 0 ? `${latestServoAngle}°` : settings.servoMode.toUpperCase();
+   $("servoStatusVal").textContent = `${posTxt} (${settings.servoMode.toUpperCase()})`;
+   $("servoStatusVal").style.color = "var(--trace)";
+ }
+}
+
+$("togRain").onclick = () => { settings.enRain = !settings.enRain; saveSettings(); syncHardwareConfig(); drawRainChart(); log("info", `Soil-to-Rain sensor ${settings.enRain ? "enabled" : "disabled"}`); };
+$("rainThr").oninput = () => { settings.rainThr = +$("rainThr").value || 500; saveSettings(); syncHardwareConfig(); drawRainChart(); };
+$("togBuzzer").onclick = () => { settings.enBuzzer = !settings.enBuzzer; saveSettings(); syncHardwareConfig(); log("info", `Hardware buzzer ${settings.enBuzzer ? "enabled" : "disabled"}`); };
+$("togLight").onclick = () => { settings.enLight = !settings.enLight; saveSettings(); syncHardwareConfig(); log("info", `Strobe light ${settings.enLight ? "enabled" : "disabled"}`); };
+$("togServo").onclick = () => { settings.enServo = !settings.enServo; saveSettings(); syncHardwareConfig(); log("info", `Vent servo actuator ${settings.enServo ? "enabled" : "disabled"}`); };
+$("srvAuto").onclick = () => { settings.servoMode = "auto"; saveSettings(); syncHardwareConfig(); log("info", "Servo set to AUTO"); };
+$("srvOpen").onclick = () => { settings.servoMode = "open"; latestServoAngle = 90; saveSettings(); syncHardwareConfig(); log("info", "Servo manually OPENED (90°)"); };
+$("srvClose").onclick = () => { settings.servoMode = "close"; latestServoAngle = 0; saveSettings(); syncHardwareConfig(); log("info", "Servo manually CLOSED (0°)"); };
+
+// ===== Hands-Free Voice Recognition Commands =====
+function initVoiceCommands() {
+ const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+ if (!SpeechRec) {
+   $("speechSupportLbl").textContent = "Speech API unavailable in this browser (use Chrome/Edge)";
+   $("micBtn").disabled = true;
+   return;
+ }
+ $("speechSupportLbl").textContent = "Ready · Chrome/Edge Web Speech API";
+
+ recognition = new SpeechRec();
+ recognition.continuous = true;
+ recognition.interimResults = true;
+ recognition.lang = "en-US";
+
+ recognition.onresult = (event) => {
+   let interim = "";
+   for (let i = event.resultIndex; i < event.results.length; i++) {
+     const transcript = event.results[i][0].transcript;
+     if (event.results[i].isFinal) {
+       processVoiceCommand(transcript.trim());
+     } else {
+       interim += transcript;
+     }
+   }
+   if (interim) $("heardText").textContent = `"${interim.trim()}..."`;
+ };
+
+ recognition.onerror = (e) => {
+   if (e.error === "not-allowed") {
+     micListening = false;
+     updateMicUI();
+     log("alarm", "Microphone permission denied for voice commands");
+   }
+ };
+
+ recognition.onend = () => {
+   if (micListening) {
+     try { recognition.start(); } catch {}
+   }
+ };
+}
+
+function updateMicUI() {
+ const btn = $("micBtn");
+ const bar = $("voiceBanner");
+ if (micListening) {
+   btn.textContent = "Voice Control: ON";
+   btn.classList.add("mic-live");
+   bar.classList.remove("hidden");
+ } else {
+   btn.textContent = "Voice Control: OFF";
+   btn.classList.remove("mic-live");
+   bar.classList.add("hidden");
+ }
+}
+
+$("micBtn").onclick = () => {
+ if (!recognition) return;
+ micListening = !micListening;
+ if (micListening) {
+   try {
+     recognition.start();
+     log("info", "Hands-free voice control enabled");
+     speakNow("Voice control active.");
+   } catch {}
+ } else {
+   try { recognition.stop(); } catch {}
+   log("info", "Hands-free voice control disabled");
+ }
+ updateMicUI();
+};
+
+function processVoiceCommand(rawText) {
+ const cmd = rawText.toLowerCase();
+ $("heardText").textContent = `Heard: "${rawText}"`;
+ let matched = "";
+
+ if (cmd.includes("status") || cmd.includes("air quality") || cmd.includes("reading") || cmd.includes("rain")) {
+   matched = "Status Report";
+   if (!samples.length) {
+     speakNow("No sensor data yet. Connect the Arduino or start simulation.");
+   } else {
+     const latest = samples[samples.length - 1];
+     const { purity, ppm } = calcMetrics(latest.v);
+     const rainPart = (!settings.legacyMode && settings.enRain)
+       ? ` Rain sensor reads ${latestRainAlarm ? "wet, rain detected" : "dry"}.`
+       : "";
+     speakNow(`Smoke reading is ${latest.v}. Air purity is ${purity} percent, estimated ${ppm} parts per million.${rainPart}`);
+   }
+ } else if (cmd.includes("silence") || cmd.includes("mute") || cmd.includes("stop alarm") || cmd.includes("quiet")) {
+   matched = "Silence Alarm";
+   if (!silenced) $("ackBtn").click();
+   speakNow("Alarm silenced.");
+ } else if (cmd.includes("open vent") || cmd.includes("open window")) {
+   matched = "Open Vent Servo";
+   if (!settings.enServo) { settings.enServo = true; }
+   $("srvOpen").click();
+   speakNow("Opening vent servo.");
+ } else if (cmd.includes("close vent") || cmd.includes("close window")) {
+   matched = "Close Vent Servo";
+   if (!settings.enServo) { settings.enServo = true; }
+   $("srvClose").click();
+   speakNow("Closing vent servo.");
+ } else if (cmd.includes("auto vent")) {
+   matched = "Auto Vent Servo";
+   $("srvAuto").click();
+   speakNow("Vent servo set to automatic.");
+ } else if (cmd.includes("calibrate")) {
+   matched = "Calibrate Clean Air";
+   $("calBtn").click();
+   if (samples.length) speakNow("Calibrating clean air baseline. Please wait ten seconds.");
+ } else if (cmd.includes("cooking") || cmd.includes("frying")) {
+   matched = "Cooking Mode";
+   if (cookingUntil <= Date.now()) $("cookBtn").click();
+   speakNow("Cooking mode activated for fifteen minutes.");
+ } else if (cmd.includes("normal mode")) {
+   matched = "Normal Mode";
+   cookingUntil = 0;
+   $("cookBtn").classList.remove("on");
+   $("cookTimerLbl").textContent = "";
+   applyThresholds(PRESETS.normal.warn, PRESETS.normal.alarm, "normal");
+   speakNow("Switched to normal kitchen sensitivity.");
+ } else if (cmd.includes("test")) {
+   matched = "Test System";
+   $("testBtn").click();
+ } else if (cmd.includes("start sim") || cmd.includes("simulate")) {
+   matched = "Start Simulation";
+   if (!simTimer) $("sim").click();
+   speakNow("Simulation started.");
+ } else if (cmd.includes("stop sim")) {
+   matched = "Stop Simulation";
+   if (simTimer) $("sim").click();
+   speakNow("Simulation stopped.");
+ } else if (cmd.includes("download") || cmd.includes("incident")) {
+   matched = "Download Incident Report";
+   downloadIncidentReport();
+   speakNow("Incident report downloaded.");
+ } else if (cmd.includes("export") || cmd.includes("csv")) {
+   matched = "Export CSV";
+   $("csvBtn").click();
+ } else if (cmd.includes("dark") || cmd.includes("oled")) {
+   matched = "Dark Theme";
+   $("themeSelect").value = cmd.includes("oled") ? "oled" : "dark";
+   $("themeSelect").onchange();
+   speakNow("Dark theme enabled.");
+ } else if (cmd.includes("light") || cmd.includes("daylight")) {
+   matched = "Light Theme";
+   $("themeSelect").value = "daylight";
+   $("themeSelect").onchange();
+   speakNow("Daylight theme enabled.");
+ }
+
+ if (matched) {
+   $("lastCmdLbl").textContent = `Executed: ${matched}`;
+   log("info", `Voice command: "${rawText}" → ${matched}`);
+ }
+}
+
+function notifyDesktop(title, body) {
+ if ("Notification" in window && Notification.permission === "granted" && document.visibilityState !== "visible") {
+   new Notification(title, { body });
+ }
+}
+
+function downloadIncidentReport() {
+ const now = new Date();
+ const lines = [
+   "====================================================",
+   " KITCHEN SMOKE & ENVIRONMENTAL SAFETY REPORT ",
+   "====================================================",
+   `Generated: ${now.toLocaleString()}`,
+   `System Mode: ${settings.legacyMode ? "LEGACY (Smoke Only)" : "EXPANDED HUB (Smoke + Rain + Actuators)"}`,
+   `Baseline: ${baseline !== null ? baseline : "Not calibrated"}`,
+   `Smoke Warn / Alarm: ${settings.warnThr} / ${settings.alarmThr}`,
+   `Rain Sensor (A1): ${settings.enRain ? `Enabled (Trigger < ${settings.rainThr}, Latest: ${latestRainRaw})` : "Disabled"}`,
+   `Actuators: Buzzer=${settings.enBuzzer ? "ON" : "OFF"}, Light=${settings.enLight ? "ON" : "OFF"}, Servo=${settings.enServo ? settings.servoMode.toUpperCase() : "OFF"}`,
+   `Total Samples: ${samples.length}`,
+   `Alarm Episodes: ${episodes.length}`,
+   "",
+   "--- ALARM EPISODES ---",
+   ...(episodes.length
+     ? episodes.map((e, idx) => `${idx + 1}. [${e.kind || "SMOKE"}] Start: ${fmtT(e.start)} | Duration: ${fmtDur((e.end ?? Date.now()) - e.start)} | Peak: ${e.peak}`)
+     : ["No alarm episodes recorded."]),
+   "",
+   "--- RECENT EVENT LOG ---",
+   ...events.slice(0, 30).map(e => `[${fmtT(e.t)}] [${e.kind.toUpperCase()}] ${e.msg}`)
+ ];
+ const url = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/plain" }));
+ const a = Object.assign(document.createElement("a"), {
+   href: url,
+   download: `safety-incident-report-${now.toISOString().slice(0,19).replace(/:/g,"-")}.txt`
+ });
+ a.click();
+ URL.revokeObjectURL(url);
+ log("info", "Incident report downloaded");
+}
+
+// ===== Serial Two-Way =====
+async function sendCmd(cmd) {
+ if (!writer) return;
+ try { await writer.write(new TextEncoder().encode(cmd + "\n")); } catch {}
+}
+
+function setLink(text, cls) {
+ $("link").textContent = text;
+ $("link").className = "status " + (cls || "");
+}
+
+function setSensorHealth(fault) {
+ const el = $("sensorHealth");
+ const banner = $("faultBanner");
+ if (fault) {
+   el.textContent = "SENSOR: FAULT";
+   el.className = "status fault";
+   banner.classList.remove("hidden");
+ } else {
+   el.textContent = "SENSOR: OK";
+   el.className = "status live";
+   banner.classList.add("hidden");
+ }
+}
+
+function startWarmup() {
+ clearInterval(warmupTimer);
+ warmupLeft = CONFIG.warmupSeconds;
+ $("warmupSec").textContent = warmupLeft;
+ $("warmupBanner").classList.remove("hidden");
+ warmupTimer = setInterval(() => {
+   warmupLeft--;
+   if (warmupLeft <= 0) { clearInterval(warmupTimer); $("warmupBanner").classList.add("hidden"); }
+   else $("warmupSec").textContent = warmupLeft;
+ }, 1000);
+}
+$("dismissWarmup").onclick = () => { clearInterval(warmupTimer); $("warmupBanner").classList.add("hidden"); };
+
+$("connect").onclick = () => port ? disconnectSerial() : connectSerial();
+
+async function connectSerial() {
+ if (!("serial" in navigator)) { alert("Use Chrome or Edge to connect USB devices."); return; }
+ try {
+   port = await navigator.serial.requestPort();
+   await port.open({ baudRate: CONFIG.baud });
+   writer = port.writable.getWriter();
+   setLink("ARDUINO LIVE", "live");
+   $("connect").textContent = "Disconnect";
+   log("info", "Arduino connected");
+   startWarmup();
+   setTimeout(() => {
+     sendCmd("THR:" + settings.alarmThr);
+     syncHardwareConfig();
+   }, 1200);
+   readSerial();
+ } catch (e) { log("info", "Connection failed: " + e.message); }
+}
+
+async function readSerial() {
+ const dec = new TextDecoderStream();
+ port.readable.pipeTo(dec.writable);
+ reader = dec.readable.getReader();
+ let buf = "";
+ try {
+   while (true) {
+     const { value, done } = await reader.read();
+     if (done) break;
+     buf += value;
+     const lines = buf.split("\n"); buf = lines.pop();
+     for (const line of lines) {
+       const trimmed = line.trim();
+       if (!trimmed) continue;
+       try {
+         const d = JSON.parse(trimmed);
+         if (typeof d.smoke === "number") {
+           const fault = Number(d.fault) === 1 || d.smoke <= 2 || d.smoke >= 1021;
+           const rainRaw = typeof d.rain === "number" ? d.rain : 1023;
+           const rainAlarm = Number(d.rainAlarm) === 1 || (!settings.legacyMode && settings.enRain && rainRaw < settings.rainThr);
+           const servoAngle = typeof d.servo === "number" ? d.servo : -1;
+           ingest(d.smoke, Number(d.alarm) === 1, fault, rainRaw, rainAlarm, servoAngle);
+         }
+       } catch {
+         droppedLines++;
+         $("dropLbl").textContent = "Dropped: " + droppedLines;
+       }
+     }
+   }
+ } catch (e) {
+   log("info", "USB disconnected: " + e.message);
+ } finally {
+   reader.releaseLock();
+   if (port) disconnectSerial();
+ }
+}
+
+async function disconnectSerial() {
+ try { await reader?.cancel(); writer?.releaseLock(); await port?.close(); } catch {}
+ port = null; writer = null;
+ stopAlarmLoop();
+ setLink("DISCONNECTED");
+ $("sensorHealth").textContent = "SENSOR: IDLE";
+ $("sensorHealth").className = "status";
+ $("connect").textContent = "Connect Arduino";
+}
+
+$("sim").onclick = () => {
+ if (simTimer) {
+   clearInterval(simTimer); simTimer = null;
+   stopAlarmLoop();
+   $("sim").textContent = "Simulate"; setLink("DISCONNECTED");
+   $("sensorHealth").textContent = "SENSOR: IDLE"; $("sensorHealth").className = "status";
+   log("info", "Simulation stopped"); return;
+ }
+ $("sim").textContent = "Stop Sim"; setLink("SIMULATING", "sim");
+ log("info", "Simulation started");
+ let base = 150, burst = 0;
+ let rainVal = 960, rainShower = 0;
+
+ simTimer = setInterval(() => {
+   if (burst <= 0 && Math.random() < 0.022) burst = 22 + Math.random() * 28;
+   if (burst > 0) { base = Math.min(900, base + 22 + Math.random() * 14); burst--; }
+   else base = Math.max(85, base * 0.96 + 6 + (Math.random() - 0.5) * 18);
+
+   if (!settings.legacyMode && settings.enRain) {
+     if (rainShower <= 0 && Math.random() < 0.015) rainShower = 25;
+     if (rainShower > 0) { rainVal = Math.max(280, rainVal - 45); rainShower--; }
+     else rainVal = Math.min(990, rainVal + 20 + (Math.random() - 0.5) * 12);
+   } else {
+     rainVal = 1023;
+   }
+
+   const v = Math.round(base);
+   const rRaw = Math.round(rainVal);
+   const sAlarm = v > settings.alarmThr;
+   const rAlarm = (!settings.legacyMode && settings.enRain) && (rRaw < settings.rainThr);
+
+   let simServo = -1;
+   if (!settings.legacyMode && settings.enServo) {
+     if (settings.servoMode === "open") simServo = 90;
+     else if (settings.servoMode === "close") simServo = 0;
+     else simServo = sAlarm ? (rAlarm ? 45 : 90) : 0;
+   }
+
+   ingest(v, sAlarm, false, rRaw, rAlarm, simServo);
+ }, 500);
+};
+
+// ===== Ingest & State =====
+function ingest(rawVal, hwSmokeAlarm, fault, rainRaw = 1023, rainAlarm = false, servoAngle = -1) {
+ if (paused) return;
+ const now = Date.now();
+ setSensorHealth(fault);
+
+ latestRainRaw = rainRaw;
+ latestRainAlarm = !settings.legacyMode && settings.enRain && rainAlarm;
+ latestServoAngle = servoAngle;
+
+ const v = applyLiveFilter(rawVal);
+ const smokeAlarm = !fault && (hwSmokeAlarm || v > settings.alarmThr);
+ const isAnyAlarm = smokeAlarm || latestRainAlarm;
+
+ const wetPct = calcWetnessPct(rainRaw);
+ samples.push({ t: now, raw: rawVal, v, a: isAnyAlarm, rainRaw, rainWet: wetPct });
+ if (samples.length > CONFIG.maxSamples) samples.shift();
+
+ if (calibrating && !fault) {
+   calSamples.push(v);
+   if (calSamples.length >= 20) finishCalibration();
+ }
+
+ const incidentType = smokeAlarm && latestRainAlarm ? "SMOKE + RAIN" : (smokeAlarm ? "SMOKE" : "RAIN/LEAK");
+
+ if (isAnyAlarm && !alarmOn) {
+   silenced = false;
+   $("ackBtn").textContent = "Silence Alarm";
+   $("ackBtn").classList.remove("on");
+   episodes.unshift({ start: now, end: null, peak: v, kind: incidentType });
+   log("alarm", `${incidentType} alarm triggered (Smoke ${v}, Rain raw ${rainRaw})`);
+
+   const voiceMsg = smokeAlarm
+     ? `Warning. High kitchen smoke detected. Reading ${v}. Please ventilate immediately.`
+     : `Alert. Rain or water moisture detected on sensor. Wetness ${wetPct} percent.`;
+   startAlarmLoop(voiceMsg);
+   notifyDesktop(`${incidentType} ALERT`, `Smoke: ${v} | Rain wetness: ${wetPct}%`);
+
+   if (now - lastAlertAt >= (settings.smsCool || 300) * 1000) {
+     lastAlertAt = now;
+     sendSms(buildDetailedSms(incidentType, v, rainRaw, latestRainAlarm, null));
+   }
+ } else if (isAnyAlarm && alarmOn) {
+   if (episodes[0]) {
+     if (v > episodes[0].peak) episodes[0].peak = v;
+     if (incidentType === "SMOKE + RAIN") episodes[0].kind = "SMOKE + RAIN";
+   }
+   if (!silenced && !alarmLoopTimer) {
+     startAlarmLoop(smokeAlarm ? "Kitchen smoke alarm active." : "Rain sensor alert active.");
+   }
+ } else if (!isAnyAlarm && alarmOn) {
+   stopAlarmLoop();
+   if (episodes[0]) {
+     episodes[0].end = now;
+     log("ok", `${episodes[0].kind || "Alarm"} cleared after ${fmtDur(now - episodes[0].start)}`);
+     if (settings.autoReport) downloadIncidentReport();
+     if (settings.smsClear) {
+       sendSms(buildDetailedSms("CLEAR", v, rainRaw, latestRainAlarm, episodes[0]));
+     }
+   }
+ }
+ alarmOn = isAnyAlarm;
+ saveHistory();
+
+ renderLive(v, smokeAlarm, latestRainAlarm, rainRaw, wetPct);
+ renderAll();
+}
+
+function renderLive(v, smokeAlarm, rainAlarm, rainRaw, wetPct) {
+ const { purity, ppm } = calcMetrics(v);
+ $("kCur").textContent = v;
+ $("kCur").style.color = smokeAlarm ? "var(--alarm)" : (v >= settings.warnThr ? "var(--warn)" : "");
+ $("kCurS").textContent = "updated " + fmtT(Date.now());
+ $("purityLbl").textContent = `Air Purity: ${purity}% · Est. ${ppm} ppm`;
+ $("kPurity").textContent = purity + "%";
+ $("kPpm").textContent = ppm + " ppm";
+
+ if (baseline && baseline > 0) {
+   const pct = Math.round(((v - baseline) / baseline) * 100);
+   $("baselineLbl").textContent = `Baseline ${baseline} (${pct >= 0 ? "+" : ""}${pct}%)`;
+ }
+
+ // Update Expansion Module Readouts
+ if (!settings.legacyMode) {
+   if (settings.enRain) {
+     $("rainStatusVal").textContent = rainAlarm ? `RAIN DETECTED (${wetPct}%)` : `DRY (${wetPct}% wet)`;
+     $("rainStatusVal").style.color = rainAlarm ? "var(--alarm)" : "var(--rain)";
+     $("rainRawLbl").textContent = `Raw ADC: ${rainRaw} · Alert < ${settings.rainThr}`;
+     $("rainChartSummary").textContent = `Current: ${wetPct}% wet (Raw ${rainRaw})`;
+     $("rainChartSummary").style.color = rainAlarm ? "var(--alarm)" : "var(--rain)";
+   }
+   updateModuleCardsUI();
+ }
+
+ // Trend & Predictive Forecast
+ const recent = samples.slice(-10);
+ const etaEl = $("etaLbl");
+ if (recent.length >= 4) {
+   const dtSec = Math.max(0.5, (recent[recent.length - 1].t - recent[0].t) / 1000);
+   const dv = recent[recent.length - 1].v - recent[0].v;
+   const slopePerSec = dv / dtSec;
+
+   $("trendLbl").textContent = dv > 12 ? `↗ +${slopePerSec.toFixed(1)}/s` : (dv < -12 ? `↘ ${slopePerSec.toFixed(1)}/s` : "→ steady");
+
+   if (smokeAlarm) {
+     etaEl.textContent = "Forecast: SMOKE ALARM THRESHOLD EXCEEDED";
+     etaEl.style.borderColor = "var(--alarm)";
+     etaEl.style.color = "var(--alarm)";
+   } else if (rainAlarm) {
+     etaEl.textContent = "Forecast: RAIN / MOISTURE DETECTED — SKYLIGHT CLOSED";
+     etaEl.style.borderColor = "var(--alarm)";
+     etaEl.style.color = "var(--alarm)";
+   } else if (slopePerSec > 1.5 && v < settings.alarmThr) {
+     const secLeft = Math.max(1, Math.round((settings.alarmThr - v) / slopePerSec));
+     etaEl.textContent = secLeft <= 180
+       ? `Forecast: Smoke alarm in ~${fmtDur(secLeft * 1000)} at current rise rate`
+       : "Forecast: Rising slowly (>3m to alarm)";
+     etaEl.style.borderColor = "var(--warn)";
+     etaEl.style.color = "var(--warn)";
+   } else {
+     etaEl.textContent = "Forecast: Air & perimeter conditions stable";
+     etaEl.style.borderColor = "var(--line)";
+     etaEl.style.color = "var(--dim)";
+   }
+ }
+
+ const banner = $("stateBanner"), word = $("stateWord"), hint = $("stateHint");
+ if (smokeAlarm && rainAlarm) {
+   banner.className = "state-banner alarm";
+   word.textContent = "SMOKE + RAIN";
+   hint.textContent = "High smoke AND rain detected! Ventilate safely.";
+   document.body.classList.add("alarm-flash");
+ } else if (smokeAlarm) {
+   banner.className = "state-banner alarm";
+   word.textContent = "SMOKE ALARM";
+   hint.textContent = "High smoke detected! Check stove & ventilate immediately.";
+   document.body.classList.add("alarm-flash");
+ } else if (rainAlarm) {
+   banner.className = "state-banner alarm";
+   word.textContent = "RAIN ALERT";
+   hint.textContent = "Moisture/rain detected on sensor A1! Check open windows.";
+   document.body.classList.add("alarm-flash");
+ } else if (v >= settings.warnThr) {
+   banner.className = "state-banner warn";
+   word.textContent = "VENTILATE";
+   hint.textContent = "Smoke rising — open window or turn on exhaust fan.";
+   document.body.classList.remove("alarm-flash");
+ } else {
+   banner.className = "state-banner ok";
+   word.textContent = "CLEAR";
+   hint.textContent = "Kitchen air is clean and sensors are nominal.";
+   document.body.classList.remove("alarm-flash");
+ }
+ updateSmsPreview();
+}
+
+function renderAll() {
+ const now = Date.now();
+ const recent = samples.filter(s => s.t >= now - 5000).length;
+ $("rateLbl").textContent = (recent / 5).toFixed(1) + " Hz";
+
+ const last1m = samples.filter(s => s.t >= now - 60000).map(s => s.v);
+ if (last1m.length) $("kAvg").textContent = Math.round(last1m.reduce((a, b) => a + b, 0) / last1m.length);
+ if (samples.length) $("kPeak").textContent = Math.max(...samples.map(s => s.v));
+ $("kEp").textContent = episodes.length;
+ $("kUp").textContent = fmtDur(now - startedAt);
+
+ renderEpisodes();
+ drawAllCharts();
+}
+
+function renderEpisodes() {
+ $("epCount").textContent = episodes.length;
+ $("epsEmpty").style.display = episodes.length ? "none" : "block";
+ $("eps").innerHTML = episodes.slice(0, 50).map(e => {
+   const dur = (e.end ?? Date.now()) - e.start;
+   return `<tr><td>${fmtT(e.start)}</td><td>${esc(e.kind || "SMOKE")}</td><td>${fmtDur(dur)}</td><td class="r">${e.peak}</td>
+   <td>${e.end ? "cleared" : '<span style="color:var(--alarm)">active</span>'}</td></tr>`;
+ }).join("");
+}
+
+function renderLog() {
+ const q = $("search").value.trim().toLowerCase();
+ const items = events.filter(e => (filter === "all" || e.kind === filter) && (!q || e.msg.toLowerCase().includes(q)));
+ $("logCount").textContent = items.length;
+ $("log").innerHTML = items.length ? items.slice(0, 300).map(e =>
+   `<div class="row"><span>${fmtT(e.t)}</span>
+   <span class="tag ${e.kind}">${{alarm:"ALARM",ok:"CLEAR",info:"SYSTEM"}[e.kind]}</span>
+   <span>${esc(e.msg)}</span></div>`).join("") : '<div class="empty">No events</div>';
+}
+
+// ===== Kitchen & Audio Controls =====
+function applyThresholds(warn, alarm, presetName) {
+ settings.warnThr = warn; settings.alarmThr = alarm; settings.preset = presetName;
+ $("warnThr").value = warn; $("thr").value = alarm; $("preset").value = presetName;
+ $("warnLbl").textContent = warn; $("thrLbl").textContent = alarm;
+ sendCmd("THR:" + alarm);
+ saveSettings();
+ drawChart();
+}
+
+$("preset").onchange = () => {
+ const p = PRESETS[$("preset").value];
+ if (p) { applyThresholds(p.warn, p.alarm, $("preset").value); log("info", `Preset: ${$("preset").value}`); }
+};
+$("warnThr").oninput = () => applyThresholds(+$("warnThr").value || 0, settings.alarmThr, "custom");
+$("thr").oninput = () => applyThresholds(settings.warnThr, +$("thr").value || 0, "custom");
+
+$("cookBtn").onclick = () => {
+ if (cookingUntil > Date.now()) {
+   cookingUntil = 0;
+   const p = PRESETS[prevPreset] || PRESETS.normal;
+   applyThresholds(p.warn, p.alarm, prevPreset);
+   $("cookBtn").classList.remove("on"); $("cookTimerLbl").textContent = "";
+   log("info", "Cooking Mode ended");
+ } else {
+   prevPreset = settings.preset === "custom" ? "normal" : settings.preset;
+   cookingUntil = Date.now() + 15 * 60 * 1000;
+   applyThresholds(PRESETS.frying.warn, PRESETS.frying.alarm, "frying");
+   $("cookBtn").classList.add("on");
+   log("info", "Cooking Mode active (15 min)");
+ }
+};
+
+setInterval(() => {
+ if (cookingUntil > 0) {
+   const left = cookingUntil - Date.now();
+   if (left <= 0) {
+     cookingUntil = 0;
+     const p = PRESETS[prevPreset] || PRESETS.normal;
+     applyThresholds(p.warn, p.alarm, prevPreset);
+     $("cookBtn").classList.remove("on"); $("cookTimerLbl").textContent = "";
+     log("info", "Cooking Mode expired — restored normal sensitivity");
+   } else $("cookTimerLbl").textContent = "Cooking: " + fmtDur(left);
+ }
+}, 1000);
+
+$("ackBtn").onclick = () => {
+ silenced = !silenced;
+ if (silenced) stopAlarmLoop();
+ else if (alarmOn) startAlarmLoop("Alarm active.");
+ $("ackBtn").textContent = silenced ? "Alarm Silenced" : "Silence Alarm";
+ $("ackBtn").classList.toggle("on", silenced);
+ log("info", silenced ? "Laptop audio/voice alarm silenced" : "Laptop audio/voice alarm armed");
+};
+
+$("calBtn").onclick = () => {
+ if (calibrating || !samples.length) {
+   if (!samples.length) alert("Start Arduino or Simulation first.");
+   return;
+ }
+ calibrating = true; calSamples = [];
+ $("calBtn").textContent = "Calibrating (10s)..."; $("calBtn").disabled = true;
+};
+
+function finishCalibration() {
+ calibrating = false;
+ $("calBtn").textContent = "Calibrate Clean Air"; $("calBtn").disabled = false;
+ baseline = Math.round(calSamples.reduce((a, b) => a + b, 0) / calSamples.length);
+ const newWarn = Math.min(1023, baseline + 100), newAlarm = Math.min(1023, baseline + 180);
+ applyThresholds(newWarn, newAlarm, "custom");
+ log("ok", `Calibrated clean air baseline = ${baseline} (alarm set to ${newAlarm})`);
+ speakNow(`Calibration complete. Baseline set to ${baseline}.`);
+}
+
+$("testBtn").onclick = () => {
+ sendCmd("TEST");
+ playSingleTone();
+ speakNow("System check complete. Audio, voice, strobe LED, buzzer, and servo operational.");
+ log("info", "Triggered hardware & dashboard diagnostic test");
+};
+
+$("soundBtn").onclick = () => {
+ const order = ["siren", "beep", "off"];
+ settings.soundMode = order[(order.indexOf(settings.soundMode) + 1) % order.length];
+ $("soundBtn").textContent = "Audio: " + settings.soundMode[0].toUpperCase() + settings.soundMode.slice(1);
+ saveSettings();
+};
+
+$("voiceBtn").onclick = () => {
+ settings.voiceAlerts = !settings.voiceAlerts;
+ $("voiceBtn").textContent = settings.voiceAlerts ? "Voice Alerts: ON" : "Voice Alerts: OFF";
+ $("voiceBtn").classList.toggle("on", settings.voiceAlerts);
+ if (!settings.voiceAlerts && "speechSynthesis" in window) window.speechSynthesis.cancel();
+ saveSettings();
+};
+
+$("reportBtn").onclick = downloadIncidentReport;
+$("autoReport").onchange = () => { settings.autoReport = $("autoReport").checked; saveSettings(); };
+
+$("themeSelect").onchange = () => {
+ settings.theme = $("themeSelect").value;
+ document.documentElement.dataset.theme = settings.theme;
+ saveSettings(); drawAllCharts();
+};
+
+$("kioskBtn").onclick = () => {
+ settings.kiosk = !settings.kiosk;
+ document.body.classList.toggle("kiosk", settings.kiosk);
+ $("kioskBtn").classList.toggle("on", settings.kiosk);
+ saveSettings(); drawAllCharts();
+};
+
+$("pauseBtn").onclick = () => {
+ paused = !paused;
+ $("pauseBtn").textContent = paused ? "Resume" : "Pause";
+ $("pauseBtn").classList.toggle("on", paused);
+};
+
+$("csvBtn").onclick = () => {
+ if (!samples.length) return alert("No data to export yet.");
+ const rows = ["timestamp,raw_smoke,filtered_smoke,rain_raw,rain_wet_pct,alarm", ...samples.map(s => `${new Date(s.t).toISOString()},${s.raw},${s.v},${s.rainRaw ?? 1023},${s.rainWet ?? 0},${s.a ? 1 : 0}`)];
+ const url = URL.createObjectURL(new Blob([rows.join("\n")], { type: "text/csv" }));
+ const a = Object.assign(document.createElement("a"), { href: url, download: `kitchen-env-${new Date().toISOString().slice(0,19).replace(/:/g,"-")}.csv` });
+ a.click(); URL.revokeObjectURL(url);
+};
+
+$("clearBtn").onclick = () => {
+ if (!confirm("Clear all recorded episodes and logs?")) return;
+ samples.length = 0; episodes.length = 0; events.length = 0; emaState = null;
+ saveHistory(); renderLog(); renderAll();
+};
+
+$("notifyBtn").onclick = () => {
+ if ("Notification" in window) Notification.requestPermission().then(p => log("info", "Desktop alerts: " + p));
+};
+
+document.querySelectorAll(".rng").forEach(b => b.onclick = () => {
+ document.querySelectorAll(".rng").forEach(x => x.classList.remove("on"));
+ b.classList.add("on"); rangeSec = +b.dataset.r; drawAllCharts();
+});
+document.querySelectorAll(".lf").forEach(b => b.onclick = () => {
+ document.querySelectorAll(".lf").forEach(x => x.classList.remove("on"));
+ b.classList.add("on"); filter = b.dataset.f; renderLog();
+});
+$("search").oninput = renderLog;
+$("filterType").onchange = () => { settings.filterType = $("filterType").value; emaState = null; saveSettings(); drawChart(); };
+$("smooth").onchange = () => { settings.smooth = +$("smooth").value; emaState = null; saveSettings(); drawChart(); };
+
+// SMS & Security PIN UI
+function toggleSmsFields() {
+ const isTwilio = $("smsProvider").value === "twilio";
+ document.querySelectorAll(".twilio-only").forEach(el => el.style.display = isTwilio ? "flex" : "none");
+ document.querySelectorAll(".webhook-only").forEach(el => el.style.display = isTwilio ? "none" : "flex");
+}
+$("smsProvider").onchange = toggleSmsFields;
+
+function updateSmsStatus() {
+ const ok = settings.smsProvider === "webhook"
+   ? Boolean(settings.smsWebhook)
+   : Boolean(settings.smsSid && settings.smsToken && settings.smsFrom && settings.smsTo);
+ $("smsInfo").textContent = ok ? "Detailed SMS alerts enabled" : "Not configured";
+}
+
+$("saveSms").onclick = () => {
+ settings.smsProvider = $("smsProvider").value;
+ settings.smsTo = $("smsTo").value.trim();
+ settings.smsFrom = $("smsFrom").value.trim();
+ settings.smsSid = $("smsSid").value.trim();
+ settings.smsToken = $("smsToken").value.trim();
+ settings.smsWebhook = $("smsWebhook").value.trim();
+ settings.smsZone = $("smsZone").value.trim() || "Main Kitchen";
+ const newPin = $("legacyPinInput").value.trim();
+ if (newPin.length >= 4) settings.legacyPin = newPin;
+ settings.smsCool = +$("cool").value;
+ settings.smsClear = $("smsClear").checked;
+ saveSettings();
+ updateSmsStatus();
+ log("info", "SMS & security PIN settings saved");
+};
+
+$("testSms").onclick = () => {
+ const latest = samples[samples.length - 1];
+ const v = latest ? latest.v : 185;
+ sendSms(buildDetailedSms("TEST", v, latestRainRaw, latestRainAlarm, null));
+};
+
+// ===== Charts (Smoke + Separate Rain/Moisture) =====
+const chart = $("chart");
+const rainChart = $("rainChart");
+const PL = 46, PR = 14, PT = 14, PB = 26;
+
+function drawAllCharts() {
+ drawChart();
+ drawRainChart();
+}
+
+function drawChart() {
+ const dpr = devicePixelRatio || 1;
+ const w = chart.clientWidth, h = chart.clientHeight;
+ if (!w) return;
+ chart.width = w * dpr; chart.height = h * dpr;
+ const ctx = chart.getContext("2d");
+ ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+ ctx.clearRect(0, 0, w, h);
+
+ const now = Date.now();
+ const winMs = rangeSec ? rangeSec * 1000 : Math.max(60000, now - (samples[0]?.t ?? now));
+ const start = now - winMs;
+ const pw = w - PL - PR, ph = h - PT - PB;
+ const xOf = t => PL + ((t - start) / winMs) * pw;
+ const yOf = v => PT + ph - (v / CONFIG.maxValue) * ph;
+
+ const yAlarm = yOf(settings.alarmThr), yWarn = yOf(settings.warnThr);
+ ctx.fillStyle = "rgba(229,83,75,.06)";
+ ctx.fillRect(PL, PT, pw, Math.max(0, yAlarm - PT));
+ if (settings.warnThr < settings.alarmThr) {
+   ctx.fillStyle = "rgba(212,167,44,.06)";
+   ctx.fillRect(PL, yAlarm, pw, Math.max(0, yWarn - yAlarm));
+ }
+ ctx.fillStyle = "rgba(46,125,50,.04)";
+ ctx.fillRect(PL, yWarn, pw, Math.max(0, (PT + ph) - yWarn));
+
+ ctx.font = "11px " + css("--mono");
+ ctx.strokeStyle = css("--grid"); ctx.lineWidth = 1; ctx.fillStyle = css("--dim");
+ ctx.textAlign = "right"; ctx.textBaseline = "middle";
+ for (let v = 0; v <= CONFIG.maxValue; v += 128) {
+   const y = Math.round(yOf(v)) + 0.5;
+   ctx.beginPath(); ctx.moveTo(PL, y); ctx.lineTo(w - PR, y); ctx.stroke();
+   ctx.fillText(v, PL - 8, y);
+ }
+
+ ctx.textAlign = "center"; ctx.textBaseline = "top";
+ for (let i = 0; i <= 6; i++) {
+   const t = start + (winMs * i) / 6;
+   const x = Math.round(xOf(t)) + 0.5;
+   ctx.strokeStyle = css("--grid");
+   ctx.beginPath(); ctx.moveTo(x, PT); ctx.lineTo(x, PT + ph); ctx.stroke();
+   ctx.fillText(fmtT(t), x, PT + ph + 6);
+ }
+
+ ctx.strokeStyle = css("--warn"); ctx.setLineDash([4, 4]);
+ ctx.beginPath(); ctx.moveTo(PL, Math.round(yWarn) + 0.5); ctx.lineTo(w - PR, Math.round(yWarn) + 0.5); ctx.stroke();
+ ctx.strokeStyle = css("--alarm"); ctx.setLineDash([6, 4]);
+ ctx.beginPath(); ctx.moveTo(PL, Math.round(yAlarm) + 0.5); ctx.lineTo(w - PR, Math.round(yAlarm) + 0.5); ctx.stroke();
+ ctx.setLineDash([]);
+
+ const pts = samples.filter(s => s.t >= start);
+ if (pts.length < 2) {
+   ctx.fillStyle = css("--dim"); ctx.textAlign = "center"; ctx.textBaseline = "middle";
+   ctx.fillText("Waiting for smoke telemetry. Connect Arduino or click Simulate.", w / 2, h / 2);
+   return;
+ }
+
+ // Raw smoke trace
+ ctx.strokeStyle = css("--trace"); ctx.globalAlpha = 0.25; ctx.lineWidth = 1;
+ ctx.beginPath();
+ pts.forEach((p, i) => i ? ctx.lineTo(xOf(p.t), yOf(p.raw)) : ctx.moveTo(xOf(p.t), yOf(p.raw)));
+ ctx.stroke(); ctx.globalAlpha = 1;
+
+ // Filtered smoke trace + fill
+ ctx.beginPath();
+ pts.forEach((p, i) => i ? ctx.lineTo(xOf(p.t), yOf(p.v)) : ctx.moveTo(xOf(p.t), yOf(p.v)));
+ ctx.lineTo(xOf(pts[pts.length - 1].t), PT + ph);
+ ctx.lineTo(xOf(pts[0].t), PT + ph);
+ ctx.closePath();
+ ctx.fillStyle = css("--trace-fill");
+ ctx.fill();
+
+ ctx.strokeStyle = css("--trace"); ctx.lineWidth = 2.4; ctx.lineJoin = "round";
+ ctx.beginPath();
+ pts.forEach((p, i) => i ? ctx.lineTo(xOf(p.t), yOf(p.v)) : ctx.moveTo(xOf(p.t), yOf(p.v)));
+ ctx.stroke();
+
+ if (hoverX !== null && hoverX >= PL && hoverX <= w - PR) {
+   const tt = start + ((hoverX - PL) / pw) * winMs;
+   let best = pts[0];
+   for (const p of pts) if (Math.abs(p.t - tt) < Math.abs(best.t - tt)) best = p;
+   const x = xOf(best.t), y = yOf(best.v);
+   ctx.strokeStyle = css("--dim"); ctx.lineWidth = 1;
+   ctx.beginPath(); ctx.moveTo(x + 0.5, PT); ctx.lineTo(x + 0.5, PT + ph); ctx.stroke();
+   ctx.fillStyle = best.a ? css("--alarm") : css("--trace");
+   ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
+   const label = `Smoke ${best.v} (raw ${best.raw}) · ${fmtT(best.t)}`;
+   const tw = ctx.measureText(label).width + 14;
+   const bx = x + 10 + tw > w - PR ? x - tw - 10 : x + 10;
+   ctx.fillStyle = css("--panel"); ctx.strokeStyle = css("--line");
+   ctx.beginPath(); ctx.roundRect(bx, PT + 4, tw, 22, 4); ctx.fill(); ctx.stroke();
+   ctx.fillStyle = css("--text"); ctx.textAlign = "left"; ctx.textBaseline = "middle";
+   ctx.fillText(label, bx + 7, PT + 15);
+ }
+}
+
+function drawRainChart() {
+ if (settings.legacyMode || !settings.enRain) return;
+ const dpr = devicePixelRatio || 1;
+ const w = rainChart.clientWidth, h = rainChart.clientHeight;
+ if (!w) return;
+ rainChart.width = w * dpr; rainChart.height = h * dpr;
+ const ctx = rainChart.getContext("2d");
+ ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+ ctx.clearRect(0, 0, w, h);
+
+ const now = Date.now();
+ const winMs = rangeSec ? rangeSec * 1000 : Math.max(60000, now - (samples[0]?.t ?? now));
+ const start = now - winMs;
+ const pw = w - PL - PR, ph = h - PT - PB;
+ const xOf = t => PL + ((t - start) / winMs) * pw;
+ const yOfPct = pct => PT + ph - (pct / 100) * ph;
+
+ const trigPct = calcWetnessPct(settings.rainThr);
+ const yTrig = yOfPct(trigPct);
+
+ // Alert zone shading above trigger %
+ ctx.fillStyle = "rgba(229,83,75,.07)";
+ ctx.fillRect(PL, PT, pw, Math.max(0, yTrig - PT));
+
+ // Horizontal % grid lines
+ ctx.font = "11px " + css("--mono");
+ ctx.strokeStyle = css("--grid"); ctx.lineWidth = 1; ctx.fillStyle = css("--dim");
+ ctx.textAlign = "right"; ctx.textBaseline = "middle";
+ for (let pct = 0; pct <= 100; pct += 25) {
+   const y = Math.round(yOfPct(pct)) + 0.5;
+   ctx.beginPath(); ctx.moveTo(PL, y); ctx.lineTo(w - PR, y); ctx.stroke();
+   ctx.fillText(pct + "%", PL - 8, y);
+ }
+
+ // Time X-axis
+ ctx.textAlign = "center"; ctx.textBaseline = "top";
+ for (let i = 0; i <= 6; i++) {
+   const t = start + (winMs * i) / 6;
+   const x = Math.round(xOf(t)) + 0.5;
+   ctx.strokeStyle = css("--grid");
+   ctx.beginPath(); ctx.moveTo(x, PT); ctx.lineTo(x, PT + ph); ctx.stroke();
+   ctx.fillText(fmtT(t), x, PT + ph + 6);
+ }
+
+ // Trigger threshold dashed line
+ ctx.strokeStyle = css("--alarm"); ctx.setLineDash([6, 4]);
+ ctx.beginPath(); ctx.moveTo(PL, Math.round(yTrig) + 0.5); ctx.lineTo(w - PR, Math.round(yTrig) + 0.5); ctx.stroke();
+ ctx.setLineDash([]);
+
+ const pts = samples.filter(s => s.t >= start);
+ if (pts.length < 2) {
+   ctx.fillStyle = css("--dim"); ctx.textAlign = "center"; ctx.textBaseline = "middle";
+   ctx.fillText("Waiting for soil/rain telemetry on Pin A1...", w / 2, h / 2);
+   return;
+ }
+
+ // Area fill
+ ctx.beginPath();
+ pts.forEach((p, i) => {
+   const y = yOfPct(p.rainWet || 0);
+   i ? ctx.lineTo(xOf(p.t), y) : ctx.moveTo(xOf(p.t), y);
+ });
+ ctx.lineTo(xOf(pts[pts.length - 1].t), PT + ph);
+ ctx.lineTo(xOf(pts[0].t), PT + ph);
+ ctx.closePath();
+ ctx.fillStyle = css("--rain-fill");
+ ctx.fill();
+
+ // Moisture trace line
+ ctx.strokeStyle = css("--rain"); ctx.lineWidth = 2.4; ctx.lineJoin = "round";
+ ctx.beginPath();
+ pts.forEach((p, i) => {
+   const y = yOfPct(p.rainWet || 0);
+   i ? ctx.lineTo(xOf(p.t), y) : ctx.moveTo(xOf(p.t), y);
+ });
+ ctx.stroke();
+
+ // Hover tooltip
+ if (hoverRainX !== null && hoverRainX >= PL && hoverRainX <= w - PR) {
+   const tt = start + ((hoverRainX - PL) / pw) * winMs;
+   let best = pts[0];
+   for (const p of pts) if (Math.abs(p.t - tt) < Math.abs(best.t - tt)) best = p;
+   const wet = best.rainWet || 0;
+   const raw = best.rainRaw ?? 1023;
+   const x = xOf(best.t), y = yOfPct(wet);
+   ctx.strokeStyle = css("--dim"); ctx.lineWidth = 1;
+   ctx.beginPath(); ctx.moveTo(x + 0.5, PT); ctx.lineTo(x + 0.5, PT + ph); ctx.stroke();
+   ctx.fillStyle = wet >= trigPct ? css("--alarm") : css("--rain");
+   ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
+   const label = `Wetness ${wet}% (raw ${raw}) · ${fmtT(best.t)}`;
+   const tw = ctx.measureText(label).width + 14;
+   const bx = x + 10 + tw > w - PR ? x - tw - 10 : x + 10;
+   ctx.fillStyle = css("--panel"); ctx.strokeStyle = css("--line");
+   ctx.beginPath(); ctx.roundRect(bx, PT + 4, tw, 22, 4); ctx.fill(); ctx.stroke();
+   ctx.fillStyle = css("--text"); ctx.textAlign = "left"; ctx.textBaseline = "middle";
+   ctx.fillText(label, bx + 7, PT + 15);
+ }
+}
+
+chart.addEventListener("mousemove", e => { hoverX = e.clientX - chart.getBoundingClientRect().left; drawChart(); });
+chart.addEventListener("mouseleave", () => { hoverX = null; drawChart(); });
+rainChart.addEventListener("mousemove", e => { hoverRainX = e.clientX - rainChart.getBoundingClientRect().left; drawRainChart(); });
+rainChart.addEventListener("mouseleave", () => { hoverRainX = null; drawRainChart(); });
+window.addEventListener("resize", drawAllCharts);
+
+// ===== Init =====
+(function init() {
+ try {
+   const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
+   Object.assign(settings, saved);
+   if (typeof saved.baseline === "number") baseline = saved.baseline;
+   const hist = JSON.parse(localStorage.getItem(HISTORY_KEY) || "{}");
+   if (Array.isArray(hist.episodes)) episodes = hist.episodes;
+   if (Array.isArray(hist.events)) events = hist.events;
+ } catch {}
+
+ document.documentElement.dataset.theme = settings.theme;
+ $("themeSelect").value = settings.theme;
+ $("preset").value = settings.preset;
+ $("warnThr").value = settings.warnThr;
+ $("thr").value = settings.alarmThr;
+ $("warnLbl").textContent = settings.warnThr;
+ $("thrLbl").textContent = settings.alarmThr;
+ $("filterType").value = settings.filterType;
+ $("smooth").value = settings.smooth;
+ $("soundBtn").textContent = "Audio: " + settings.soundMode[0].toUpperCase() + settings.soundMode.slice(1);
+ $("voiceBtn").textContent = settings.voiceAlerts ? "Voice Alerts: ON" : "Voice Alerts: OFF";
+ $("voiceBtn").classList.toggle("on", settings.voiceAlerts);
+ $("autoReport").checked = Boolean(settings.autoReport);
+ if (settings.kiosk) { document.body.classList.add("kiosk"); $("kioskBtn").classList.add("on"); }
+ if (baseline) $("baselineLbl").textContent = `Baseline: ${baseline}`;
+
+ $("smsProvider").value = settings.smsProvider || "twilio";
+ $("smsTo").value = settings.smsTo || "";
+ $("smsFrom").value = settings.smsFrom || "";
+ $("smsSid").value = settings.smsSid || "";
+ $("smsToken").value = settings.smsToken || "";
+ $("smsWebhook").value = settings.smsWebhook || "";
+ $("smsZone").value = settings.smsZone || "Main Kitchen";
+ $("legacyPinInput").value = settings.legacyPin || "1234";
+ $("cool").value = settings.smsCool || 300;
+ $("smsClear").checked = Boolean(settings.smsClear);
+
+ toggleSmsFields();
+ updateSmsStatus();
+ applyLegacyUI();
+ initVoiceCommands();
+
+ setInterval(renderAll, 1000);
+ renderLog();
+ renderAll();
+})();
+</script>
+</body>
+</html>
